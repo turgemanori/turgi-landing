@@ -98,6 +98,15 @@
       <!-- כל השאר, מתוך התפריט -->
       <div class="panel__back" id="panelBack" hidden><button type="button" class="link" id="backBtn">→ חזרה לזוגות</button></div>
       <div class="panel" data-panel="reviews" hidden>
+      <!-- הצגה או הסתרה של כל אזור ההמלצות בדף הנחיתה -->
+      <section class="bstep" aria-labelledby="rvShowTitle">
+        <h2 id="rvShowTitle" class="bstep__title">אזור ההמלצות בדף הנחיתה</h2>
+        <p class="admin__hint" id="rvShowState">טוען…</p>
+        <div class="admin__actions" style="margin:0">
+          <button class="btn btn--sm btn--ghost" type="button" id="rvShowBtn" hidden></button>
+          <span class="saved-note" id="rvShowNote" aria-live="polite"></span>
+        </div>
+      </section>
       <!-- המלצות -->
       <section class="bstep" aria-labelledby="rvTitle">
         <h2 id="rvTitle" class="bstep__title">המלצות</h2>
@@ -246,6 +255,6 @@
   <script src="/js/sun.js?v=4"></script>
   <script src="/js/api.js?v=8"></script>
   <script src="/js/calendar.js?v=4"></script>
-  <script src="/js/admin.js?v=14"></script>
+  <script src="/js/admin.js?v=15"></script>
 </body>
 </html>

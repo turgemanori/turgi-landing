@@ -138,15 +138,27 @@
   function configVoices() {
     if (Array.isArray(C.testimonials) && C.testimonials.length) renderVoices(C.testimonials, C.testimonialsDemo);
   }
-  if (vGrid && C.supabaseUrl && C.supabaseKey && window.fetch) {
-    fetch(C.supabaseUrl + "/rest/v1/rpc/public_reviews", {
+  function rpc(name) {
+    return fetch(C.supabaseUrl + "/rest/v1/rpc/" + name, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: C.supabaseKey },
       body: "{}"
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (list) {
-      if (Array.isArray(list) && list.length) {
-        renderVoices(list.map(function (v) { return { text: v.text, who: v.names, what: v.what, date: v.date }; }), false);
-      } else configVoices();
+    });
+  }
+  function showReviews(list) {
+    if (Array.isArray(list) && list.length) {
+      renderVoices(list.map(function (v) { return { text: v.text, who: v.names, what: v.what, date: v.date }; }), false);
+    } else configVoices();
+  }
+  if (vGrid && C.supabaseUrl && C.supabaseKey && window.fetch) {
+    // אורי יכול להסתיר את כל אזור ההמלצות מהניהול. אם הוא מוסתר, לא מציגים כלום (גם לא טקסט לדוגמה).
+    rpc("public_reviews_section").then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (s && typeof s === "object" && !Array.isArray(s)) {
+        if (s.show === false) return;
+        return showReviews(s.reviews);
+      }
+      // המסד עוד בלי עדכון 9: כמו קודם
+      return rpc("public_reviews").then(function (r) { return r.ok ? r.json() : null; }).then(showReviews);
     }).catch(configVoices);
   } else if (vGrid) configVoices();
 
