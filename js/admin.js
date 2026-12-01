@@ -659,7 +659,34 @@
   ];
   var rv = [], rvFilter = null, rvOpen = null;
   function rvDate(d) { if (!d) return ""; var p = d.split("-"); return +p[2] + "." + +p[1] + "." + p[0]; }
+  // ----- הצגה או הסתרה של כל אזור ההמלצות בדף הנחיתה -----
+  var rvShow = null;
+  function rvShowDraw() {
+    var btn = $("rvShowBtn");
+    btn.hidden = rvShow === null;
+    if (rvShow === null) return;
+    $("rvShowState").textContent = rvShow
+      ? "האזור מוצג כרגע בדף הנחיתה."
+      : "האזור מוסתר כרגע. מי שנכנס לדף הנחיתה לא רואה המלצות בכלל, גם לא את אלה שאישרת. ההמלצות עצמן נשמרות כאן.";
+    btn.textContent = rvShow ? "הסתרת אזור ההמלצות מהאתר" : "החזרת אזור ההמלצות לאתר";
+    btn.className = "btn btn--sm " + (rvShow ? "btn--ghost" : "btn--primary");
+  }
+  function rvVisibility(show) {
+    var a = { p_pass: pass }; if (show !== undefined) a.p_show = show;
+    return B.rpc("admin_reviews_visibility", a).then(function (v) { rvShow = v !== false; rvShowDraw(); });
+  }
+  $("rvShowBtn").addEventListener("click", function () {
+    var b = $("rvShowBtn"), next = !rvShow;
+    b.disabled = true; $("rvShowNote").textContent = "";
+    rvVisibility(next).then(function () {
+      $("rvShowNote").textContent = next ? "האזור חזר לדף הנחיתה ✓" : "האזור הוסתר מדף הנחיתה ✓";
+    }).catch(function (e) { $("rvShowNote").textContent = e.message; })
+      .then(function () { b.disabled = false; });
+  });
   function reviews() {
+    rvVisibility().catch(function () {
+      $("rvShowState").textContent = "צריך להריץ את עדכון 9 במסד הנתונים כדי להשתמש בכפתור הזה.";
+    });
     return B.rpc("admin_reviews", { p_pass: pass }).then(function (list) {
       rv = list || []; rvDraw();
     }).catch(function (e) {
