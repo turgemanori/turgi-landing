@@ -63,6 +63,8 @@
     }
     if (where) rows.push(["המקום", where]);
     if (L.package) rows.push(["החבילה", B.pkg(L.package).name]);
+    // "החלפת לוק" רלוונטי רק לפרימיום
+    if (L.package && L.package !== "premium" && $("gSwapLook")) $("gSwapLook").hidden = true;
     if (L.pref_style) rows.push(["הסגנון שבחרתם", L.pref_style]);
     if (rows.length) {
       $("gSum").innerHTML = rows.map(function (r) { return "<div><dt>" + B.esc(r[0]) + "</dt><dd>" + B.esc(r[1]) + "</dd></div>"; }).join("");
