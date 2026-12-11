@@ -27,3 +27,18 @@ begin
     to_char(p_day, 'DD/MM/YYYY') || ' · ' || case p_package when 'premium' then 'פרימיום' else 'קלאסית' end
       || E'\nמחכה לאישור שלך', v_url || '/admin');
 end $function$;
+
+-- ובאותה הזדמנות: נוסח ההמלצות בדף הנחיתה, כמו שאר האתר מאז העדכון "פחות שקיעה".
+create or replace function public._review_what(p_occasion text)
+ returns text
+ language sql
+ immutable
+ set search_path to 'public'
+as $function$
+  select case p_occasion
+    when 'לפני חתונה' then 'בוק לפני חתונה'
+    when 'יום נישואין' then 'בוק יום נישואין'
+    when 'הריון' then 'בוק הריון'
+    when 'במתנה' then 'בוק זוגי במתנה'
+    else 'בוק זוגי' end
+$function$;
