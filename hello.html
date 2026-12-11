@@ -49,9 +49,9 @@
         <h2 class="q__title" id="q1">איך קוראים לכם?</h2>
         <label class="field">
           <span class="sr-only">השמות של שניכם</span>
-          <input id="fNames" type="text" maxlength="80" autocomplete="off" placeholder="לדוגמה: נועה ואיתי" />
+          <input id="fNames" aria-describedby="e1" type="text" maxlength="80" autocomplete="off" placeholder="לדוגמה: נועה ואיתי" />
         </label>
-        <p class="q__err" id="e1" hidden>כתבו בבקשה את השמות של שניכם.</p>
+        <p class="q__err" id="e1" role="alert" hidden>כתבו בבקשה את השמות של שניכם.</p>
       </section>
 
       <!-- 2 -->
@@ -65,7 +65,7 @@
           <button type="button" class="chip">בלי סיבה מיוחדת</button>
           <button type="button" class="chip">במתנה</button>
         </div>
-        <p class="q__err" id="e2" hidden>בחרו בבקשה אחת מהאפשרויות.</p>
+        <p class="q__err" id="e2" role="alert" hidden>בחרו בבקשה אחת מהאפשרויות.</p>
       </section>
 
       <!-- 3 -->
@@ -81,7 +81,7 @@
           <button type="button" class="chip">אצלנו בבית</button>
           <button type="button" class="chip" data-solo>עוד לא יודעים</button>
         </div>
-        <p class="q__err" id="e3" hidden>בחרו לפחות אפשרות אחת.</p>
+        <p class="q__err" id="e3" role="alert" hidden>בחרו לפחות אפשרות אחת.</p>
       </section>
 
       <!-- 4 -->
@@ -110,7 +110,7 @@
             <small class="ig-hint" id="igHint">אפשר להקליד את השם או להדביק קישור לפרופיל</small>
           </label>
         </div>
-        <p class="q__err" id="e5" hidden></p>
+        <p class="q__err" id="e5" role="alert" hidden></p>
       </section>
 
       <nav class="quiz__nav" id="nav" hidden>
