@@ -24,7 +24,7 @@
       ]
     },
     {
-      "source": "/(admin|for/.*)",
+      "source": "/(admin|for|for/.*|guide)",
       "headers": [
         {
           "key": "X-Robots-Tag",
