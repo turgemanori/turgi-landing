@@ -366,6 +366,7 @@
     var was = !!L.bit_claimed_at; try { was = was || !!sessionStorage.getItem(seen); sessionStorage.setItem(seen, "1"); } catch (e) {}
     if (!was) openDlg($("holdDlg"));
     payMethod("dep", L.bit_claimed_at ? "bit" : null);
+    document.querySelector('[data-paym="dep"]').hidden = !!L.bit_claimed_at;
     bitBox($("depBit"), "deposit", a.deposit, L.bit_claimed_at);
     $("depEmail").hidden = !!L.bit_claimed_at;
   }
@@ -524,6 +525,7 @@
     $("balPay").hidden = paid; $("balDemo").hidden = true;
     if (paid) return;
     payMethod("bal", L.balance_bit_claimed_at ? "bit" : null);
+    document.querySelector('[data-paym="bal"]').hidden = !!L.balance_bit_claimed_at;
     bitBox($("balBit"), "balance", rest, L.balance_bit_claimed_at);
   }
   document.querySelectorAll("[data-bal]").forEach(function (b) {
