@@ -88,10 +88,23 @@
   }
   $("refreshBtn").addEventListener("click", reload);
 
-  // חבילה עם המחיר של הזוג הזה (מחיר מיוחד גובר על המחיר הרגיל)
+  // חבילה עם המחיר של הזוג הזה. אחרי ששלחו בקשה המחיר הסופי (כולל הנחה) והמקדמה שמורים במסד.
+  // לפני זה: מחיר מיוחד גובר על המחיר הרגיל.
+  function depPct() { return data.deposit_percent || C.depositPercent || 10; }
   function lp(l, id) {
     var p = B.pkg(id), o = l["price_" + id];
-    return { id: p.id, name: p.name, price: o != null ? o : p.price };
+    if (l.package === id && l.price_final != null) {
+      return { id: p.id, name: p.name, price: l.price_final, list: l.price_list, pct: l.discount_percent || 0,
+        src: l.discount_source, code: l.discount_code,
+        dep: l.deposit_amount != null ? l.deposit_amount : Math.round(l.price_final * depPct() / 100) };
+    }
+    var price = o != null ? o : p.price;
+    return { id: p.id, name: p.name, price: price, list: price, pct: 0, dep: Math.round((price || 0) * depPct() / 100) };
+  }
+  // ביט: הזוג כתב ששילם, ועוד לא אישרת
+  function bitWait(l) {
+    return (l.status === "awaiting_deposit" && !!l.bit_claimed_at) ||
+      (!!l.balance_bit_claimed_at && !l.full_paid_at && ["booked", "shot", "delivered"].indexOf(l.status) > -1);
   }
   function pageUrl(l) { return location.origin + "/for/" + l.token; }
   function sunset(day) { return B.sunset(day); }
@@ -120,6 +133,7 @@
 
   // ----- הכול -----
   function setup() {
+    if (data.packages) B.setPackages(data.packages);
     open = {}; original = {};
     (data.dates || []).forEach(function (d) { open[d] = true; original[d] = true; });
     if (!cal) {
@@ -129,7 +143,7 @@
       });
     } else cal.render();
     refreshSave();
-    kpis(); reminders(); upcoming(); filters(); list(); settings(); texts(); stats(); reviews(); rvLeads();
+    kpis(); reminders(); upcoming(); filters(); list(); settings(); texts(); stats(); reviews(); rvLeads(); pricing();
     $("shareWa").href = "https://wa.me/?text=" + encodeURIComponent("היי! זה השאלון הקצר שלי: ממלאים בדקה, ומקבלים דף הזמנה עם הערבים הפנויים לבוק זוגי\n" + helloUrl);
     if (location.hash === "#upcoming" && !setup.done) go("upcoming");
     if (location.hash === "#reviews" && !setup.done) go("reviews");
@@ -238,9 +252,28 @@
   }
 
   // ----- תזכורות: מקדמה שלא שולמה יומיים אחרי האישור -----
+  function openLead(l) {
+    openCard = l.id; filter = "active"; filters(); list();
+    setTimeout(function () { var c = document.querySelector(".lcard.is-open"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+  }
   function reminders() {
-    var L = (data.leads || []).filter(depositLate), box = $("reminders");
-    box.hidden = !L.length; box.innerHTML = "";
+    var box = $("reminders"), bits = (data.leads || []).filter(bitWait);
+    var L = (data.leads || []).filter(function (l) { return depositLate(l) && !bitWait(l); });
+    box.hidden = !L.length && !bits.length; box.innerHTML = "";
+    if (bits.length) {
+      var bh = document.createElement("p"); bh.className = "reminders__title";
+      bh.textContent = bits.length === 1 ? "זוג אחד כתב ששילם בביט. כדאי לבדוק בביט שהכסף הגיע ולאשר" : bits.length + " זוגות כתבו ששילמו בביט. כדאי לבדוק בביט שהכסף הגיע ולאשר";
+      box.appendChild(bh);
+      bits.forEach(function (l) {
+        var p = l.package ? lp(l, l.package) : null, bal = l.status !== "awaiting_deposit";
+        var row = document.createElement("div"); row.className = "reminder";
+        row.innerHTML = '<button type="button" class="link"></button><span></span>';
+        row.querySelector("button").textContent = l.names;
+        row.querySelector("span").textContent = (bal ? "יתרה " + (p ? B.money(p.price - p.dep) : "") : "מקדמה " + (p ? B.money(p.dep) : "")) + (l.day ? " · " + B.shortDate(l.day) : "");
+        row.querySelector("button").addEventListener("click", function () { openLead(l); });
+        box.appendChild(row);
+      });
+    }
     if (!L.length) return;
     var h = document.createElement("p"); h.className = "reminders__title";
     h.textContent = "תזכורת: " + (L.length === 1 ? "זוג אחד שאישרת עוד לא שילם מקדמה" : L.length + " זוגות שאישרת עוד לא שילמו מקדמה") + " (עברו יומיים)";
@@ -314,7 +347,7 @@
     }
     if (l.status === "pending") {
       out.push(["אישור + קישור למקדמה", "היי " + first(l) + "!\nאישרתי את " + d + ".\nהתאריך מחכה לכם עד מחר ב-10:00 בבוקר. כדי לסגור אותו סופית, נשאר רק לשלם מקדמה של " +
-        B.money(B.deposit(p)) + " כאן:\n" + url]);
+        B.money(p.dep) + " כאן:\n" + url]);
       out.push(["הערב לא מסתדר", "היי " + first(l) + ", תודה על הבקשה\nלצערי " + d + " לא מסתדר לי הפעם. בדף שלכם אפשר לבחור ערב אחר:\n" + url]);
     }
     if (l.status === "awaiting_deposit") {
@@ -323,7 +356,7 @@
     }
     if (l.status === "booked" && l.balance_open_at && !l.full_paid_at) {
       out.push(["הזמנה להשלמת תשלום", "היי " + first(l) + "!\nלקראת " + d + " פתחתי לכם בדף ההזמנה אפשרות לשלם את היתרה (" +
-        B.money(p.price - B.deposit(p)) + "). אפשר לשלם עכשיו, או ביום הצילום עצמו:\n" + url]);
+        B.money(p.price - p.dep) + "). אפשר לשלם עכשיו, או ביום הצילום עצמו:\n" + url]);
     }
     if (l.status === "booked") {
       out.push(["פרטי מפגש", "היי " + first(l) + "! מתרגש לקראת " + d + "\n" +
@@ -482,7 +515,7 @@
         '<span class="lcard__badges">' +
           (isNew(l) ? '<span class="badge badge--new">חדש</span>' : "") +
           (waitSend(l) ? '<span class="badge badge--nosend">ממתין לשליחה</span>' : "") +
-          (depositLate(l) ? '<span class="badge badge--hold">מקדמה באיחור</span>' : "") +
+          (bitWait(l) ? '<span class="badge badge--bit">ביט לבדיקה</span>' : depositLate(l) ? '<span class="badge badge--hold">מקדמה באיחור</span>' : "") +
           '<span class="badge badge--' + st.c + '">' + st.t + "</span></span>" +
         '<span class="lcard__when">' + esc(when) + (p ? " · " + esc(p.name) : "") + "</span>" +
       "</button>" +
@@ -501,6 +534,10 @@
     return li;
   }
 
+  function when(ts) { return new Date(ts).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }); }
+  function methodName(m) {
+    return { bit: "בביט", manual: "סימנת ידנית", "bit-demo": "ביט (דמו)", "card-demo": "אשראי (דמו)" }[m] || m || "";
+  }
   function body(el, l, p) {
     var rows = [
       ["טלפון", '<bdi dir="ltr">' + esc(l.phone) + "</bdi>"],
@@ -517,9 +554,15 @@
     }
     if (l.status === "pending" && "approval_sent_at" in l)
       rows.push(["בקשת אישור בוואטסאפ", l.approval_sent_at ? "שלחו לך ✓" : "עוד לא שלחו"]);
-    if (p) rows.push(["מחיר / מקדמה", B.money(p.price) + " / " + B.money(B.deposit(p)) + (l.deposit_paid_at ? " ✓ " + esc(l.deposit_method || "") : "")]);
+    if (p) rows.push(["מחיר / מקדמה", B.money(p.price) + " / " + B.money(p.dep) + (l.deposit_paid_at ? " ✓ " + esc(methodName(l.deposit_method)) : "")]);
+    if (p && p.pct) rows.push(["הנחה", p.pct + "%" + (p.src === "code" && p.code ? " בקוד " + esc(p.code) : " (הנחה כללית)") + " · במקום " + B.money(p.list)]);
+    else if (l.discount_code && !l.price_final) rows.push(["קוד הנחה", "הזינו את הקוד " + esc(l.discount_code) + " (" + (l.discount_code_pct || 0) + "%)"]);
+    if (l.status === "awaiting_deposit" && l.bit_claimed_at)
+      rows.push(["ביט", "<strong>כתבו ששילמו מקדמה בביט</strong> (" + esc(when(l.bit_claimed_at)) + "). לבדוק בביט שהגיעו " + B.money(p ? p.dep : 0) + " ולאשר למטה."]);
     if (l.hold_until && l.status === "awaiting_deposit") rows.push(["מוחזק עד", esc(B.holdText(l.hold_until))]);
-    if (p && l.balance_open_at) rows.push(["השלמת תשלום", l.full_paid_at ? "שולם במלואו ✓ " + esc(l.full_paid_method || "") : "פתוח בדף שלהם, יתרה " + B.money(p.price - B.deposit(p))]);
+    if (p && l.balance_open_at) rows.push(["השלמת תשלום", l.full_paid_at ? "שולם במלואו ✓ " + esc(methodName(l.full_paid_method)) :
+      l.balance_bit_claimed_at ? "<strong>כתבו ששילמו את היתרה בביט</strong> (" + esc(when(l.balance_bit_claimed_at)) + "). לבדוק שהגיעו " + B.money(p.price - p.dep) + " ולאשר למטה."
+      : "פתוח בדף שלהם, יתרה " + B.money(p.price - p.dep)]);
     if (l.review) rows.push(["ההמלצה שלהם", esc(l.review)]);
     if (l.status === "lead" && "summary_sent_at" in l)
       rows.push(["סיכום בוואטסאפ", l.summary_sent_at ? "שלחו לך ✓" : noSend(l) ? "עוד לא שלחו. כדאי לכתוב להם" : "—"]);
@@ -561,11 +604,15 @@
     var s = l.status;
     if (s === "pending" || ((s === "declined" || s === "expired") && l.day)) btn("אישור (שמור להם עד מחר 10:00)", "btn--primary", function () { action(l, "approve"); });
     if (s === "awaiting_deposit") {
-      btn("סימון מקדמה כשולמה", "btn--primary", function () { action(l, "mark_paid"); });
+      if (l.bit_claimed_at) btn("אישור שהביט התקבל (" + B.money(p ? p.dep : 0) + ")", "btn--primary", function () { action(l, "mark_paid"); });
+      else btn("סימון מקדמה כשולמה", "btn--primary", function () { action(l, "mark_paid"); });
       btn("הארכה עד מחר 10:00", "btn--ghost", function () { action(l, "extend"); });
     }
     if (s === "booked" && !l.balance_open_at) btn("פתיחת השלמת תשלום", "btn--primary", function () { action(l, "open_balance"); });
-    if (["booked", "shot", "delivered"].indexOf(s) > -1 && !l.full_paid_at) btn("סימון ששילמו הכול", "btn--ghost", function () { action(l, "mark_full_paid"); });
+    if (["booked", "shot", "delivered"].indexOf(s) > -1 && !l.full_paid_at) {
+      if (l.balance_bit_claimed_at) btn("אישור שהיתרה בביט התקבלה", "btn--primary", function () { action(l, "mark_full_paid"); });
+      else btn("סימון ששילמו הכול", "btn--ghost", function () { action(l, "mark_full_paid"); });
+    }
     if (s === "booked") btn("סימון כצולמו", "btn--primary", function () { action(l, "shot"); });
     if (s === "shot") btn("סימון כנמסר", "btn--primary", function () { action(l, "delivered"); });
     if (s === "pending" || s === "awaiting_deposit") btn("דחייה", "btn--ghost", function () { action(l, "decline"); });
@@ -917,6 +964,145 @@
       .catch(function (e) { $("ntNote").textContent = e.message; });
   });
   $("greetCopy").addEventListener("click", function () { copy($("greetText").value, $("greetCopy"), "העתקת הנוסח"); });
+
+  // ----- מחירים, הנחות וביט -----
+  // הכול נשמר במסד, והמחיר הסופי של כל זוג מחושב שם (לא בדפדפן של הזוג).
+  var pr = null;
+  function pricing() {
+    if (pr && pr.loaded) return;
+    pr = { loaded: false };
+    B.rpc("admin_pricing", { p_pass: pass }).then(function (res) {
+      pr = res || {}; pr.loaded = true;
+      prPackages(); prSettings(); prCodes();
+    }).catch(function () {
+      pr = null;
+      $("prPkgs").innerHTML = '<p class="admin__hint">המחירים וההנחות יופיעו כאן אחרי שהעדכון יופעל במסד הנתונים.</p>';
+    });
+  }
+  function prPackages() {
+    var box = $("prPkgs"); box.innerHTML = "";
+    (pr.packages || []).forEach(function (p) {
+      var f = document.createElement("fieldset"); f.className = "pr-pkg"; f.setAttribute("data-id", p.id);
+      f.innerHTML =
+        '<legend></legend>' +
+        '<div class="fields lfields">' +
+          '<label class="field"><span>שם החבילה</span><input type="text" data-f="name" maxlength="60" /></label>' +
+          '<label class="field"><span>מחיר (₪)</span><input type="number" data-f="price" min="0" max="100000" step="1" inputmode="numeric" /></label>' +
+          '<label class="field field--wide"><span>משפט קצר מתחת לשם <em>(לא חובה)</em></span><input type="text" data-f="tagline" maxlength="200" /></label>' +
+          '<label class="field field--wide"><span>מה כלול <em>(כל שורה = פריט ברשימה)</em></span><textarea data-f="features" rows="4"></textarea></label>' +
+          '<label class="field field--wide"><span>למה אני ממליץ עליה <em>(מופיע כשזו החבילה שמומלצת לזוג)</em></span><textarea data-f="reason" rows="2" maxlength="600"></textarea></label>' +
+        "</div>";
+      f.querySelector("legend").textContent = p.id === "premium" ? "חבילה 2" : "חבילה 1";
+      f.querySelector('[data-f="name"]').value = p.name || "";
+      f.querySelector('[data-f="price"]').value = p.price;
+      f.querySelector('[data-f="tagline"]').value = p.tagline || "";
+      f.querySelector('[data-f="features"]').value = (p.features || []).join("\n");
+      f.querySelector('[data-f="reason"]').value = p.reason || "";
+      f.addEventListener("input", function () { $("prPkgSave").disabled = false; $("prPkgNote").textContent = ""; prSaleEx(); });
+      box.appendChild(f);
+    });
+    prSaleEx();
+  }
+  function prRead() {
+    return Array.prototype.map.call(document.querySelectorAll("#prPkgs .pr-pkg"), function (f) {
+      var g = function (k) { return f.querySelector('[data-f="' + k + '"]').value; };
+      return { id: f.getAttribute("data-id"), name: g("name").trim(), price: g("price").trim(), tagline: g("tagline").trim(),
+        features: g("features").split("\n").map(function (x) { return x.trim(); }).filter(Boolean), reason: g("reason").trim() };
+    });
+  }
+  $("prPkgSave").addEventListener("click", function () {
+    var items = prRead();
+    var bad = items.filter(function (p) { return !p.name || !/^\d{1,6}$/.test(p.price); })[0];
+    if (bad) { $("prPkgNote").textContent = "לכל חבילה צריך שם ומחיר במספרים שלמים."; return; }
+    $("prPkgSave").disabled = true; $("prPkgNote").textContent = "שומר…";
+    B.rpc("admin_packages_save", { p_pass: pass, p_packages: items }).then(function (saved) {
+      pr.packages = saved; B.setPackages(saved); data.packages = saved;
+      $("prPkgNote").textContent = "נשמר ✓ כבר מופיע בדפי ההזמנה.";
+      list(); prSaleEx();
+    }).catch(function (e) { $("prPkgSave").disabled = false; $("prPkgNote").textContent = e.message; });
+  });
+  function prSettings() {
+    var st = pr.settings || {};
+    $("prSale").value = st.sale_percent || 0;
+    $("prBitPhone").value = st.bit_phone ? B.phonePretty(st.bit_phone) : "";
+    $("prBitName").value = st.bit_name || "";
+    prSaleEx();
+  }
+  // דוגמה חיה: איך ההנחה הכללית נראית על כל חבילה
+  function prSaleEx() {
+    var pct = parseInt($("prSale").value, 10) || 0, pk = document.querySelector("#prPkgs .pr-pkg") ? prRead() : (pr && pr.packages) || [];
+    $("prSaleEx").textContent = pct > 0 && pct <= 90
+      ? "ככה זה ייראה: " + pk.map(function (p) { var n = parseInt(p.price, 10) || 0; return p.name + " " + B.money(n) + " ← " + B.money(Math.round(n * (100 - pct) / 100)); }).join(" · ")
+      : "כרגע בלי הנחה כללית.";
+  }
+  $("prSale").addEventListener("input", prSaleEx);
+  function prSaveSettings(noteId) {
+    var sale = parseInt($("prSale").value, 10);
+    if (isNaN(sale) || sale < 0 || sale > 90) { $(noteId).textContent = "ההנחה הכללית צריכה להיות בין 0 ל-90 אחוז."; return; }
+    $(noteId).textContent = "שומר…";
+    B.rpc("admin_pricing_save", { p_pass: pass, p_sale: sale, p_bit_phone: $("prBitPhone").value, p_bit_name: $("prBitName").value })
+      .then(function () {
+        pr.settings = { sale_percent: sale, bit_phone: $("prBitPhone").value.replace(/\D/g, "").replace(/^972/, "0") || null, bit_name: $("prBitName").value.trim() };
+        prSettings(); $(noteId).textContent = "נשמר ✓";
+      })
+      .catch(function (e) { $(noteId).textContent = e.message; });
+  }
+  $("prSaleSave").addEventListener("click", function () { prSaveSettings("prSaleNote"); });
+  $("prBitSave").addEventListener("click", function () { prSaveSettings("prBitNote"); });
+
+  function prCodes() {
+    var ul = $("prCodes"); ul.innerHTML = "";
+    var codes = pr.codes || [];
+    if (!codes.length) { ul.innerHTML = '<li class="empty">עוד אין קודים. אפשר להוסיף למטה.</li>'; return; }
+    codes.forEach(function (c) {
+      var li = document.createElement("li"); li.className = "pr-code" + (c.active ? "" : " is-off");
+      var bits = [c.percent + "% הנחה", "נוצל " + c.uses + (c.max_uses ? " מתוך " + c.max_uses : " פעמים")];
+      if (c.expires_on) bits.push("בתוקף עד " + B.shortDate(c.expires_on));
+      if (!c.active) bits.push("מושבת");
+      li.innerHTML = '<div class="pr-code__main"><bdi dir="ltr" class="pr-code__code"></bdi><span class="pr-code__meta"></span><span class="pr-code__note"></span></div>' +
+        '<div class="admin__actions pr-code__act"></div>';
+      li.querySelector(".pr-code__code").textContent = c.code;
+      li.querySelector(".pr-code__meta").textContent = bits.join(" · ");
+      li.querySelector(".pr-code__note").textContent = c.note || "";
+      var act = li.querySelector(".pr-code__act");
+      function b(t, cls, fn) { var x = document.createElement("button"); x.type = "button"; x.className = "btn btn--sm " + cls; x.textContent = t; x.onclick = fn; act.appendChild(x); }
+      b("העתקה", "btn--ghost", function (ev) { B.copyText(c.code, ev.currentTarget); });
+      b(c.active ? "השבתה" : "הפעלה", "btn--ghost", function () { prCodeSave(c, !c.active); });
+      b("עריכה", "btn--ghost", function () {
+        $("pcCode").value = c.code; $("pcPct").value = c.percent; $("pcMax").value = c.max_uses || "";
+        $("pcExp").value = c.expires_on || ""; $("pcNote").value = c.note || ""; $("pcCode").focus();
+        $("pcAdd").textContent = "שמירת הקוד";
+      });
+      b("מחיקה", "btn--ghost btn--danger", function () {
+        if (!window.confirm("למחוק את הקוד " + c.code + "? זוגות ששלחו כבר בקשה איתו שומרים את ההנחה.")) return;
+        B.rpc("admin_code_delete", { p_pass: pass, p_code: c.code }).then(prReload).catch(function (e) { $("pcNote2").textContent = e.message; });
+      });
+      ul.appendChild(li);
+    });
+  }
+  function prReload() { pr = null; pricing(); }
+  function prCodeSave(c, active) {
+    return B.rpc("admin_code_save", { p_pass: pass, p_code: c.code, p_percent: c.percent, p_max_uses: c.max_uses || null,
+      p_expires: c.expires_on || null, p_note: c.note || null, p_active: active }).then(prReload)
+      .catch(function (e) { $("pcNote2").textContent = e.message; });
+  }
+  $("pcCode").addEventListener("input", function () { this.value = this.value.toUpperCase().replace(/\s/g, ""); });
+  $("prCodeForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = $("pcCode").value.trim().toUpperCase(), pct = parseInt($("pcPct").value, 10), max = parseInt($("pcMax").value, 10);
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pcNote2").textContent = "קוד: 3 עד 20 תווים, אותיות באנגלית, מספרים, מקף או קו תחתון."; return; }
+    if (!(pct >= 1 && pct <= 90)) { $("pcNote2").textContent = "אחוז ההנחה צריך להיות בין 1 ל-90."; return; }
+    var exists = (pr && pr.codes || []).filter(function (c) { return c.code === code; })[0];
+    $("pcNote2").textContent = "שומר…";
+    B.rpc("admin_code_save", { p_pass: pass, p_code: code, p_percent: pct, p_max_uses: max > 0 ? max : null,
+      p_expires: $("pcExp").value || null, p_note: $("pcNote").value.trim() || null, p_active: exists ? exists.active : true })
+      .then(function () {
+        $("prCodeForm").reset(); $("pcAdd").textContent = "הוספת הקוד";
+        $("pcNote2").textContent = exists ? "הקוד עודכן ✓" : "הקוד נוסף ✓ אפשר לשלוח אותו לזוגות.";
+        prReload();
+      })
+      .catch(function (e) { $("pcNote2").textContent = e.message; });
+  });
 
   // ----- סיסמה -----
   $("pwForm").addEventListener("submit", function (ev) {

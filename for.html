@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/css/logo.css?v=4" />
   <link rel="stylesheet" href="/css/style.css?v=10" />
   <link rel="stylesheet" href="/css/booking.css?v=4" />
-  <link rel="stylesheet" href="/css/journey.css?v=12" />
+  <link rel="stylesheet" href="/css/journey.css?v=13" />
 </head>
 <body class="page-journey">
 
@@ -73,6 +73,16 @@
         <div class="bstep summary">
           <h2 class="bstep__title"><span class="bstep__n">3</span>סיכום</h2>
           <dl class="sum" id="sum"></dl>
+          <!-- קוד הנחה -->
+          <div class="code" id="codeBox" hidden>
+            <button type="button" class="link" id="codeOpen">יש לכם קוד הנחה?</button>
+            <div class="code__form" id="codeForm" hidden>
+              <label class="field"><span class="sr-only">קוד הנחה</span><input id="codeInput" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" placeholder="קוד הנחה" /></label>
+              <button type="button" class="btn btn--ghost btn--sm" id="codeApply">הפעלה</button>
+            </div>
+            <p class="code__on" id="codeOn" hidden><span id="codeOnText"></span> <button type="button" class="link" id="codeRemove">הסרת הקוד</button></p>
+            <p class="form-error" id="codeErr" role="alert" hidden></p>
+          </div>
           <label class="check">
             <input type="checkbox" id="terms" />
             <span>קראנו ומאשרים את <button type="button" class="link" data-open="termsDlg">התקנון</button></span>
@@ -127,18 +137,22 @@
         <dl class="sum" data-sum></dl>
         <div class="pay">
           <p class="pay__title">תשלום מקדמה של <strong id="depAmt"></strong></p>
-          <label class="field pay__email">
+          <label class="field pay__email" id="depEmail">
             <span>מייל <em>(לקבלה ולתמונות)</em></span>
             <input id="fEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com" dir="ltr" />
           </label>
-          <div class="pay__btns">
-            <button type="button" class="btn btn--primary" data-pay="bit">תשלום ב-Bit</button>
-            <button type="button" class="btn btn--ghost" data-pay="card">תשלום באשראי</button>
+          <div class="paym" data-paym="dep" role="radiogroup" aria-label="איך משלמים">
+            <button type="button" class="paym__opt" data-m="bit" role="radio"><strong>Bit</strong><span>העברה מהטלפון</span></button>
+            <button type="button" class="paym__opt" data-m="card" role="radio"><strong>אשראי</strong><span>עמוד תשלום</span></button>
           </div>
-          <div class="pay__demo" id="payDemo" hidden>
-            <p><strong>מצב דמו.</strong> כאן ייפתח עמוד תשלום מאובטח (<span id="payName"></span>). בינתיים אפשר לאשר תשלום לדוגמה כדי לראות את ההמשך.</p>
-            <button type="button" class="btn btn--primary btn--sm" id="payConfirm">אישור תשלום לדוגמה</button>
-            <button type="button" class="btn btn--ghost btn--sm" id="payCancel">ביטול</button>
+          <div class="bitpay" id="depBit"></div>
+          <div class="pay__card" id="depCard" hidden>
+            <button type="button" class="btn btn--primary" data-pay="card">מעבר לתשלום באשראי</button>
+            <div class="pay__demo" id="payDemo" hidden>
+              <p><strong>מצב דמו.</strong> כאן ייפתח עמוד תשלום מאובטח (<span id="payName"></span>). בינתיים אפשר לאשר תשלום לדוגמה כדי לראות את ההמשך.</p>
+              <button type="button" class="btn btn--primary btn--sm" id="payConfirm">אישור תשלום לדוגמה</button>
+              <button type="button" class="btn btn--ghost btn--sm" id="payCancel">ביטול</button>
+            </div>
           </div>
           <p class="form-error" id="payErr" role="alert" hidden></p>
           <p class="closing__hint">בתשלום אתם מאשרים את <button type="button" class="link" data-open="termsDlg">התקנון</button>. את היתרה משלמים עד יום הצילום עצמו, כולל בו ביום.</p>
@@ -156,14 +170,20 @@
         <div class="pay pay--balance" id="balance" hidden>
           <p class="pay__title" id="balTitle">השלמת התשלום: <strong id="balAmt"></strong></p>
           <p class="addcal__hint" id="balHint">אפשר לשלם עכשיו, או ביום הצילום עצמו.</p>
-          <div class="pay__btns" id="balBtns">
-            <button type="button" class="btn btn--primary" data-bal="bit">תשלום ב-Bit</button>
-            <button type="button" class="btn btn--ghost" data-bal="card">תשלום באשראי</button>
-          </div>
-          <div class="pay__demo" id="balDemo" hidden>
-            <p><strong>מצב דמו.</strong> כאן ייפתח עמוד התשלום המאובטח. בינתיים אפשר לאשר תשלום לדוגמה.</p>
-            <button type="button" class="btn btn--primary btn--sm" id="balConfirm">אישור תשלום לדוגמה</button>
-            <button type="button" class="btn btn--ghost btn--sm" id="balCancel">ביטול</button>
+          <div id="balPay">
+            <div class="paym" data-paym="bal" role="radiogroup" aria-label="איך משלמים">
+              <button type="button" class="paym__opt" data-m="bit" role="radio"><strong>Bit</strong><span>העברה מהטלפון</span></button>
+              <button type="button" class="paym__opt" data-m="card" role="radio"><strong>אשראי</strong><span>עמוד תשלום</span></button>
+            </div>
+            <div class="bitpay" id="balBit"></div>
+            <div class="pay__card" id="balCard" hidden>
+              <button type="button" class="btn btn--primary" data-bal="card">מעבר לתשלום באשראי</button>
+              <div class="pay__demo" id="balDemo" hidden>
+                <p><strong>מצב דמו.</strong> כאן ייפתח עמוד התשלום המאובטח. בינתיים אפשר לאשר תשלום לדוגמה.</p>
+                <button type="button" class="btn btn--primary btn--sm" id="balConfirm">אישור תשלום לדוגמה</button>
+                <button type="button" class="btn btn--ghost btn--sm" id="balCancel">ביטול</button>
+              </div>
+            </div>
           </div>
           <p class="form-error" id="balErr" role="alert" hidden></p>
         </div>
@@ -244,9 +264,9 @@
 
   <script src="/js/config.js?v=14"></script>
   <script src="/js/sun.js?v=4"></script>
-  <script src="/js/api.js?v=8"></script>
+  <script src="/js/api.js?v=9"></script>
   <script src="/js/track.js?v=1"></script>
   <script src="/js/calendar.js?v=4"></script>
-  <script src="/js/for.js?v=12"></script>
+  <script src="/js/for.js?v=13"></script>
 </body>
 </html>

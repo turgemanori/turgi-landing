@@ -46,6 +46,7 @@
 
   B.rpc("lead_get", { p_token: token }).then(function (L) {
     if (!L || !L.names) return;
+    if (L.packages) B.setPackages(L.packages);
     document.title = L.names + " | הדף האישי שלכם";
     $("gEyebrow").textContent = "הדף האישי שלכם";
     $("gTitle").textContent = L.names + ", ככה מתכוננים לערב שלכם";

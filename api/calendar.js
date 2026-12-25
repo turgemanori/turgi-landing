@@ -3,7 +3,8 @@
 "use strict";
 const Sun = require("../js/sun.js");
 
-// אותם ערכים כמו ב-js/config.js (המפתח ציבורי בכוונה)
+// אותם ערכים כמו ב-js/config.js (המפתח ציבורי בכוונה).
+// החבילות והמחירים מגיעים מהמסד (דף המנהל). PKG כאן הוא רק גיבוי.
 const SUPABASE_URL = "https://xbtibqgluyzasrtmotjk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_1Ao_qT8WnBrolvISQpC1KA_-RvU5qKU";
 const PLACE = { lat: 32.08, lon: 34.78 };
@@ -45,6 +46,8 @@ module.exports = async (req, res) => {
   } catch (e) { res.statusCode = 502; res.end("Calendar unavailable"); return; }
 
   const site = feed.site_url || "https://turgi-landing.vercel.app";
+  const pkgs = {};
+  (feed.packages || []).forEach(function (p) { pkgs[p.id] = p; });
   const now = utc(Date.now());
   const L = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Turgeman Ori//Booking//HE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
@@ -63,17 +66,18 @@ module.exports = async (req, res) => {
   (feed.items || []).forEach(function (l) {
     const setMs = Sun.sunsetMs(l.day, PLACE.lat, PLACE.lon);
     const start = setMs - 2 * 3600000, end = setMs + 20 * 60000;
-    const base = PKG[l.package] || { name: l.package || "", price: 0 };
+    const base = pkgs[l.package] || PKG[l.package] || { name: l.package || "", price: 0 };
     const over = l["price_" + l.package];
-    const p = { name: base.name, price: over != null ? over : base.price };
+    const p = { name: base.name, price: l.price_final != null ? l.price_final : over != null ? over : base.price };
+    const dep = l.deposit_amount != null ? l.deposit_amount : Math.round(p.price * DEPOSIT);
     const title = (l.status === "booked" ? "" : STATUS[l.status] + " · ") + l.names + " · " + p.name;
     const desc = [
       "סטטוס: " + (STATUS[l.status] || l.status),
       "שקיעה: " + Sun.hhmm(setMs),
       l.travel_minutes ? "יציאה מומלצת: " + Sun.hhmm(start - l.travel_minutes * 60000) + " (" + l.travel_minutes + " דק׳ נסיעה)" : "",
-      "חבילה: " + p.name + " · " + money(p.price),
-      "מקדמה: " + money(Math.round(p.price * DEPOSIT)) + (l.deposit_paid_at ? " שולמה" : " לא שולמה"),
-      l.deposit_paid_at ? "יתרה ביום הצילום: " + money(p.price - Math.round(p.price * DEPOSIT)) : "",
+      "חבילה: " + p.name + " · " + money(p.price) + (l.discount_percent ? " (" + l.discount_percent + "% הנחה" + (l.discount_code ? ", קוד " + l.discount_code : "") + ")" : ""),
+      "מקדמה: " + money(dep) + (l.deposit_paid_at ? " שולמה" : l.bit_claimed_at ? " · כתבו ששילמו בביט, לבדוק" : " לא שולמה"),
+      l.deposit_paid_at ? "יתרה ביום הצילום: " + money(p.price - dep) : "",
       l.status === "awaiting_deposit" && l.hold_until ? "מוחזק עד: " + new Date(l.hold_until).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" }) : "",
       "",
       "טלפון: " + l.phone,

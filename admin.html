@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/css/style.css?v=10" />
   <link rel="stylesheet" href="/css/booking.css?v=4" />
   <link rel="stylesheet" href="/css/journey.css?v=12" />
-  <link rel="stylesheet" href="/css/admin.css?v=10" />
+  <link rel="stylesheet" href="/css/admin.css?v=11" />
 </head>
 <body class="page-admin">
 
@@ -26,6 +26,7 @@
 
   <nav class="menu" id="menu" hidden aria-label="תפריט המנהל">
     <button type="button" data-go="main">הזוגות שלך</button>
+    <button type="button" data-go="pricing">מחירים והנחות</button>
     <button type="button" data-go="reviews">המלצות <span class="menu__count" id="rvMenuCount" hidden></span></button>
     <button type="button" data-go="upcoming">הצילומים הקרובים</button>
     <button type="button" data-go="dates">פתיחת ערבים</button>
@@ -155,6 +156,62 @@
         <div id="stBody"><p class="admin__hint">טוען…</p></div>
       </section>
       </div>
+      <div class="panel" data-panel="pricing" hidden>
+      <!-- מחירים, הנחות וביט -->
+      <section class="bstep" aria-labelledby="prPkgTitle">
+        <h2 id="prPkgTitle" class="bstep__title">החבילות</h2>
+        <p class="admin__hint">השם, המחיר ומה כלול, כמו שהזוגות רואים בדף ההזמנה. זוג ששלח כבר בקשה שומר את המחיר שהיה ברגע ששלח.</p>
+        <div id="prPkgs" class="pr-pkgs"><p class="admin__hint">טוען…</p></div>
+        <div class="admin__actions">
+          <button type="button" class="btn btn--primary btn--sm" id="prPkgSave" disabled>שמירת החבילות</button>
+          <span class="saved-note" id="prPkgNote" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="bstep" aria-labelledby="prSaleTitle">
+        <h2 id="prSaleTitle" class="bstep__title">הנחה כללית</h2>
+        <p class="admin__hint">אחוז הנחה על כל החבילות, לכל הזוגות (0 = בלי הנחה). זוג שקבעת לו מחיר מיוחד לא מקבל אותה. אם לזוג יש גם קוד הנחה, חלה ההנחה הגבוהה מביניהן, והן לא מצטברות.</p>
+        <div class="fields lfields">
+          <label class="field"><span>אחוז הנחה</span><input type="number" id="prSale" min="0" max="90" step="1" inputmode="numeric" /></label>
+        </div>
+        <p class="admin__hint" id="prSaleEx"></p>
+        <div class="admin__actions">
+          <button type="button" class="btn btn--primary btn--sm" id="prSaleSave">שמירת ההנחה</button>
+          <span class="saved-note" id="prSaleNote" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="bstep" aria-labelledby="prBitTitle">
+        <h2 id="prBitTitle" class="bstep__title">תשלום בביט</h2>
+        <p class="admin__hint">המספר שאליו הזוגות מעבירים בביט. בדף ההזמנה הם רואים את הסכום המדויק, את המספר ונוסח להערה. אחרי שהם לוחצים "העברתי בביט" מגיעה אליך התראה, והתאריך נשאר שמור להם עד יומיים. הערב נסגר רק כשאתה בודק בביט שהכסף הגיע ולוחץ בכרטיס שלהם "אישור שהביט התקבל".</p>
+        <div class="fields lfields">
+          <label class="field"><span>מספר הטלפון בביט</span><input type="tel" id="prBitPhone" maxlength="14" dir="ltr" inputmode="tel" placeholder="054-123-4567" /></label>
+          <label class="field"><span>השם שמופיע בביט <em>(לא חובה)</em></span><input type="text" id="prBitName" maxlength="60" placeholder="אורי תורג׳מן" /></label>
+        </div>
+        <p class="admin__hint">בלי מספר כאן, הזוג יתבקש לבקש ממך את הפרטים בוואטסאפ.</p>
+        <div class="admin__actions">
+          <button type="button" class="btn btn--primary btn--sm" id="prBitSave">שמירת פרטי הביט</button>
+          <span class="saved-note" id="prBitNote" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="bstep" aria-labelledby="prCodeTitle">
+        <h2 id="prCodeTitle" class="bstep__title">קודי הנחה</h2>
+        <p class="admin__hint">קוד שאתה שולח לזוג, והוא מקליד אותו בדף ההזמנה לפני ששולח בקשה. הקוד נבדק במערכת, וההנחה מחושבת שם.</p>
+        <ul class="blist pr-codes" id="prCodes"><li class="empty">טוען…</li></ul>
+        <form id="prCodeForm" class="fields lfields">
+          <label class="field"><span>הקוד</span><input type="text" id="pcCode" maxlength="20" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LOVE10" required /></label>
+          <label class="field"><span>אחוז הנחה</span><input type="number" id="pcPct" min="1" max="90" step="1" inputmode="numeric" required /></label>
+          <label class="field"><span>כמה זוגות יכולים להשתמש <em>(ריק = בלי הגבלה)</em></span><input type="number" id="pcMax" min="1" max="10000" step="1" inputmode="numeric" /></label>
+          <label class="field"><span>בתוקף עד <em>(לא חובה)</em></span><input type="date" id="pcExp" /></label>
+          <label class="field field--wide"><span>הערה לעצמך <em>(לא חובה)</em></span><input type="text" id="pcNote" maxlength="120" placeholder="למשל: למשפיענית מאינסטגרם" /></label>
+          <div class="admin__actions field--wide" style="margin:0">
+            <button class="btn btn--primary btn--sm" type="submit" id="pcAdd">הוספת הקוד</button>
+            <span class="saved-note" id="pcNote2" aria-live="polite"></span>
+          </div>
+        </form>
+      </section>
+      </div>
       <div class="panel" data-panel="texts" hidden>
       <!-- טקסטים באתר -->
       <section class="bstep" id="textsBox" aria-labelledby="txTitle">
@@ -253,8 +310,8 @@
 
   <script src="/js/config.js?v=14"></script>
   <script src="/js/sun.js?v=4"></script>
-  <script src="/js/api.js?v=8"></script>
+  <script src="/js/api.js?v=9"></script>
   <script src="/js/calendar.js?v=4"></script>
-  <script src="/js/admin.js?v=15"></script>
+  <script src="/js/admin.js?v=16"></script>
 </body>
 </html>

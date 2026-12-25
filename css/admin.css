@@ -198,3 +198,21 @@
 #rvList .lcard__body { display: block; padding: 0 16px 14px; }
 #rvList .lcard__body .admin__actions { margin-top: 10px; }
 #rvForm textarea { width: 100%; }
+
+/* ===== מחירים והנחות ===== */
+.badge--bit { background: #E6EEF7; color: #24476B; }
+.pr-pkgs { display: grid; gap: 14px; }
+.pr-pkg { margin: 0; border: 1px solid var(--beige); border-radius: 6px; background: var(--white); padding: 4px 16px 16px; min-width: 0; }
+.pr-pkg legend { padding: 0 8px; font-family: var(--font-display); font-size: 18px; color: var(--bronze); }
+.pr-pkg .lfields { margin-top: 6px; }
+.pr-pkg textarea, .pr-pkg input[type="text"] { width: 100%; }
+.pr-codes { margin-bottom: 18px; }
+.pr-code { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--beige); border-radius: 6px; background: var(--white); }
+.pr-code.is-off { opacity: .6; }
+.pr-code__main { display: grid; gap: 2px; }
+.pr-code__code { font-size: 18px; font-weight: 600; letter-spacing: .06em; justify-self: start; }
+.pr-code__meta { font-size: 14px; color: var(--espresso-soft); }
+.pr-code__note { font-size: 14px; color: var(--espresso-soft); font-style: italic; }
+.pr-code__note:empty { display: none; }
+.pr-code__act { margin: 0; }
+#pcCode { text-transform: uppercase; letter-spacing: .06em; }

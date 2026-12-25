@@ -21,7 +21,17 @@
     STYLE_REQUIRED: "בחרו בבקשה את הסגנון שהכי מתאים לכם.",
     REVIEW_EMPTY: "כתבו בבקשה כמה מילים.",
     TOO_MANY_PHOTOS: "אפשר עד 30 תמונות לזוג.",
-    EMAIL_INVALID: "כתבו בבקשה כתובת מייל תקינה, כדי שאוכל לשלוח לכם את הקבלה והתמונות."
+    EMAIL_INVALID: "כתבו בבקשה כתובת מייל תקינה, כדי שאוכל לשלוח לכם את הקבלה והתמונות.",
+    CODE_INVALID: "הקוד הזה לא מוכר לי. בדקו שהוא הועתק נכון.",
+    CODE_USED_UP: "הקוד הזה כבר נוצל עד הסוף.",
+    CODE_GONE: "קוד ההנחה כבר לא בתוקף. אפשר להסיר אותו ולשלוח שוב.",
+    CODE_TRIES: "היו יותר מדי ניסיונות. נסו שוב בעוד שעה, או כתבו לי בוואטסאפ.",
+    CODE_FORMAT: "קוד הנחה: 3 עד 20 תווים, אותיות באנגלית, מספרים, מקף או קו תחתון.",
+    CODE_PERCENT: "אחוז ההנחה צריך להיות בין 1 ל-90.",
+    SALE_INVALID: "ההנחה הכללית צריכה להיות בין 0 ל-90 אחוז.",
+    BIT_PHONE_INVALID: "מספר הביט צריך להיות מספר נייד, למשל 054-1234567.",
+    PKG_NAME_REQUIRED: "לכל חבילה צריך שם.",
+    PKG_PRICE_INVALID: "המחיר צריך להיות מספר שלם, עד 100,000."
   };
 
   function rpc(fn, args) {
@@ -66,6 +76,13 @@
   function pkg(id) {
     return (C.packages || []).filter(function (p) { return p.id === id; })[0] || { id: id, name: id, price: "" };
   }
+  // החבילות מדף המנהל (מהמסד) מחליפות את ברירת המחדל שב-config.js
+  function setPackages(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    C.packages = list.map(function (p) {
+      return { id: p.id, name: p.name, price: p.price, tagline: p.tagline || "", features: p.features || [], reason: p.reason || "" };
+    });
+  }
 
   function shortDate(s) { var d = parseIso(s); return "יום " + DAYS[d.getDay()] + ", " + d.getDate() + "." + (d.getMonth() + 1); }
   function money(n) { return "₪" + Number(n || 0).toLocaleString("he-IL"); }
@@ -80,6 +97,18 @@
     var t = d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jerusalem" });
     return day + " בשעה " + t;
   }
+  // העתקה ללוח (מספר ביט, סכום) עם אישור קטן על הכפתור
+  function copyText(text, btn) {
+    var label = btn.getAttribute("data-label") || btn.textContent;
+    btn.setAttribute("data-label", label);
+    var done = function () { btn.textContent = "הועתק ✓"; setTimeout(function () { btn.textContent = label; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt("העתיקו:", text); });
+    else window.prompt("העתיקו:", text);
+  }
+  function phonePretty(n) {
+    var d = String(n || "").replace(/\D/g, "");
+    return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : d;
+  }
   function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
   function logo() { if (C.logo) document.documentElement.style.setProperty("--logo-url", "url('" + C.logo + "')"); }
   // קישורים לאינסטגרם של אורי: [data-ig] מקבל את הכתובת, [data-ig-at] את @השם
@@ -91,7 +120,7 @@
 
   window.Booking = {
     rpc: rpc, iso: iso, parseIso: parseIso, prettyDate: prettyDate, shortDate: shortDate, waLink: waLink,
-    pkg: pkg, money: money, deposit: deposit, sunset: sunset, holdText: holdText, esc: esc, logo: logo, igLinks: igLinks,
+    pkg: pkg, setPackages: setPackages, money: money, deposit: deposit, sunset: sunset, holdText: holdText, esc: esc, copyText: copyText, phonePretty: phonePretty, logo: logo, igLinks: igLinks,
     MONTHS: MONTHS, DAYS: DAYS
   };
 })();

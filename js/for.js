@@ -42,25 +42,56 @@
   }
 
   function summary(el) {
-    var p = L.package ? B.pkg(L.package) : null, rows = [];
+    var a = L.package ? amounts() : null, rows = [];
     if (L.day) rows.push(["הערב", B.prettyDate(L.day) + " · מפגש משוער " + meetTime(L.day)]);
     if (L.location || L.pref_location) rows.push(["המקום", L.location || L.pref_location + " (ביקשתם)"]);
     if (L.pref_style) rows.push(["הסגנון", L.pref_style]);
-    if (p) {
-      rows.push(["החבילה", p.name]);
-      rows.push(["מחיר", B.money(p.price)]);
-      rows.push(["מקדמה", B.money(B.deposit(p)) + (L.deposit_paid_at ? " · שולמה ✓" : "")]);
+    if (a) {
+      rows.push(["החבילה", a.name]);
+      rows.push(["מחיר", B.money(a.price) + (a.pct ? " (במקום " + B.money(a.list) + ")" : "")]);
+      if (a.pct) rows.push(["הנחה", discLabel(a)]);
+      rows.push(["מקדמה", B.money(a.deposit) + (L.deposit_paid_at ? " · שולמה ✓" : "")]);
       if (L.full_paid_at) rows.push(["תשלום מלא", "שולם ✓"]);
-      else if (L.deposit_paid_at) rows.push(["יתרה לתשלום", B.money(p.price - B.deposit(p))]);
+      else if (L.deposit_paid_at) rows.push(["יתרה לתשלום", B.money(a.price - a.deposit)]);
     }
     el.innerHTML = rows.map(function (r) { return "<div><dt>" + B.esc(r[0]) + "</dt><dd>" + B.esc(r[1]) + "</dd></div>"; }).join("");
   }
 
-  var BASE = (C.packages || []).map(function (p) { return p.price; });
+  // ----- מחירים -----
+  // המחיר הסופי, ההנחה והמקדמה מחושבים במסד (L.quotes), לא כאן.
+  // אם המסד עוד לא עודכן, נשארים עם המחירים מ-config.js והמחיר המיוחד של הזוג.
+  var BASE = {}; (C.packages || []).forEach(function (p) { BASE[p.id] = p.price; });
+  function applyPrices() {
+    if (L.packages) B.setPackages(L.packages);
+    var Q = L.quotes || null;
+    (C.packages || []).forEach(function (p) {
+      var q = Q && Q[p.id];
+      if (q) { p.price = q.final; p.list = q.list; p.pct = q.percent || 0; p.src = q.source; p.code = q.code; p.dep = q.deposit; }
+      else {
+        var o = L["price_" + p.id];
+        p.price = o != null ? o : (BASE[p.id] != null ? BASE[p.id] : p.price);
+        p.list = p.price; p.pct = 0; p.src = "none"; p.code = null; p.dep = null;
+      }
+    });
+  }
+  function depOf(p) { return p.dep != null ? p.dep : B.deposit(p); }
+  function depPct() { return L.deposit_percent || C.depositPercent || 10; }
+  // הסכומים של ההזמנה עצמה: נשמרו במסד ברגע ששלחו בקשה, ולא משתנים אם המחירים באתר ישתנו
+  function amounts() {
+    var p = B.pkg(L.package);
+    if (L.price_final != null) {
+      return { name: p.name, list: L.price_list != null ? L.price_list : L.price_final, price: L.price_final,
+        deposit: L.deposit_amount != null ? L.deposit_amount : Math.round(L.price_final * depPct() / 100),
+        pct: L.discount_percent || 0, src: L.discount_source, code: L.discount_code };
+    }
+    return { name: p.name, list: p.list, price: p.price, deposit: depOf(p), pct: p.pct || 0, src: p.src, code: p.code };
+  }
+  function discLabel(a) { return a.pct + "% הנחה" + (a.src === "code" && a.code ? " · קוד " + a.code : ""); }
+
+  var changing = false;
   function render() {
     $("loading").hidden = true; $("page").hidden = false;
-    // מחיר מיוחד שאורי קבע לזוג הזה (אם יש)
-    (C.packages || []).forEach(function (p, i) { var o = L["price_" + p.id]; p.price = o != null ? o : BASE[i]; });
+    applyPrices();
     $("personal").hidden = !L.page_note;
     $("personalText").textContent = L.page_note || "";
     document.title = L.names + " | דף ההזמנה שלכם";
@@ -70,6 +101,7 @@
     if (timer) { clearInterval(timer); timer = null; }
 
     var s = L.status;
+    if (changing && s === "pending") s = "lead";
     if (s === "lead" || s === "declined" || s === "expired") {
       $("hello").textContent = L.names + ", הנה הערבים שפתוחים בשבילכם";
       $("lead").textContent = "בחרו חבילה וערב ושלחו לי, ואני אחזור אליכם לאישור.";
@@ -77,6 +109,7 @@
       var note = s === "declined" ? "הערב שבחרתם לא מסתדר לי הפעם. בחרו ערב אחר, או שנמצא אחד יחד בוואטסאפ."
         : s === "expired" ? "התאריך שבחרתם כבר לא שמור לכם, כי המקדמה לא שולמה בזמן. אפשר לבחור שוב ערב פנוי." : "";
       $("chooseNote").textContent = note; $("chooseNote").hidden = !note;
+      if (changing) $("hello").textContent = L.names + ", מה תרצו לשנות?";
     } else if (s === "pending" && (!L.prefs_at || editPrefs)) {
       $("hello").textContent = L.names + ", בחרתם ערב";
       $("lead").textContent = B.prettyDate(L.day);
@@ -170,7 +203,14 @@
         '<span class="pkg__top"><span class="pkg__name"></span><span class="pkg__price"></span></span>' +
         '<ul class="pkg__list"></ul>' + (rec ? '<p class="pkg__why"></p>' : "");
       lab.querySelector(".pkg__name").textContent = p.name;
-      lab.querySelector(".pkg__price").textContent = B.money(p.price);
+      var pr = lab.querySelector(".pkg__price");
+      if (p.pct) {
+        pr.innerHTML = '<s class="pkg__was"></s> <span></span>';
+        pr.querySelector("s").textContent = B.money(p.list);
+        pr.querySelector("span").textContent = B.money(p.price);
+        var off = document.createElement("span"); off.className = "pkg__off"; off.textContent = discLabel(p);
+        lab.querySelector(".pkg__top").after(off);
+      } else pr.textContent = B.money(p.price);
       p.features.forEach(function (f) { var li = document.createElement("li"); li.textContent = f; lab.querySelector(".pkg__list").appendChild(li); });
       if (rec) lab.querySelector(".pkg__why").textContent = p.reason || "";
       lab.querySelector("input").addEventListener("change", function () { sel.pkg = p.id; sum(); });
@@ -201,9 +241,42 @@
     if (sel.day) $("picked").textContent = B.prettyDate(sel.day) + " · מפגש משוער " + meetTime(sel.day);
     rows.push(["הערב", sel.day ? B.prettyDate(sel.day) : "עוד לא נבחר"]);
     rows.push(["החבילה", p.name + " · " + B.money(p.price)]);
-    rows.push(["מקדמה לשמירת התאריך", B.money(B.deposit(p)) + " (" + (C.depositPercent || 10) + "%)"]);
+    if (p.pct) rows.push(["הנחה", discLabel(p) + " (במקום " + B.money(p.list) + ")"]);
+    rows.push(["מקדמה לשמירת התאריך", B.money(depOf(p)) + " (" + depPct() + "%)"]);
     $("sum").innerHTML = rows.map(function (r) { return "<div><dt>" + B.esc(r[0]) + "</dt><dd>" + B.esc(r[1]) + "</dd></div>"; }).join("");
+    codeUi();
   }
+
+  // ----- קוד הנחה (נבדק במסד; ההנחה עצמה מחושבת שם) -----
+  function codeUi() {
+    $("codeBox").hidden = !L.quotes; // רק כשהמסד יודע לחשב הנחות
+    var on = !!L.discount_code, p = B.pkg(sel.pkg);
+    $("codeOn").hidden = !on; $("codeOpen").hidden = on;
+    if (on) {
+      $("codeForm").hidden = true;
+      $("codeOnText").textContent = p.src === "code"
+        ? "קוד " + L.discount_code + " הופעל: " + p.pct + "% הנחה ✓"
+        : "קוד " + L.discount_code + " הופעל, אבל ההנחה הקיימת (" + p.pct + "%) גבוהה יותר, אז היא זו שחלה.";
+    }
+  }
+  $("codeOpen").addEventListener("click", function () {
+    $("codeForm").hidden = false; $("codeOpen").hidden = true; $("codeInput").focus();
+  });
+  function codeSend(code) {
+    var e = $("codeErr"), btn = $("codeApply");
+    e.hidden = true; btn.disabled = true;
+    return B.rpc("lead_code", { p_token: token, p_code: code })
+      .then(function () { $("codeInput").value = ""; return load(); })
+      .catch(function (er) { e.textContent = er.message; e.hidden = false; })
+      .then(function () { btn.disabled = false; });
+  }
+  $("codeApply").addEventListener("click", function () {
+    var c = $("codeInput").value.trim();
+    if (!c) { $("codeErr").textContent = "כתבו את הקוד שקיבלתם."; $("codeErr").hidden = false; return; }
+    codeSend(c);
+  });
+  $("codeInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("codeApply").click(); } });
+  $("codeRemove").addEventListener("click", function () { codeSend(""); });
 
   $("sendBtn").addEventListener("click", function () {
     var e = $("chooseErr"), btn = $("sendBtn");
@@ -211,9 +284,9 @@
     e.textContent = msg; e.hidden = !msg; if (msg) return;
     btn.disabled = true; btn.textContent = "שולח…";
     B.rpc("lead_request", { p_token: token, p_day: sel.day, p_package: sel.pkg, p_terms: true })
-      .then(load)
+      .then(function () { changing = false; return load(); })
       .then(function () { window.scrollTo({ top: 0, behavior: "smooth" }); })
-      .catch(function (er) { e.textContent = er.message; e.hidden = false; if (er.code === "DATE_NOT_AVAILABLE") { sel.day = null; load(); } })
+      .catch(function (er) { e.textContent = er.message; e.hidden = false; if (er.code === "DATE_NOT_AVAILABLE") { sel.day = null; load(); } else if (/^CODE_/.test(er.code || "")) load(); })
       .then(function () { btn.disabled = false; btn.textContent = "בחרנו, ממשיכים"; });
   });
 
@@ -268,14 +341,13 @@
 
   $("changeBtn").addEventListener("click", function () {
     sel.day = L.day; sel.pkg = L.package;
-    L.status = "lead"; render();
-    $("hello").textContent = L.names + ", מה תרצו לשנות?";
+    changing = true; render();
   });
 
   // ----- מקדמה -----
   function deposit() {
-    var p = B.pkg(L.package);
-    $("depAmt").textContent = B.money(B.deposit(p));
+    var a = amounts();
+    $("depAmt").textContent = B.money(a.deposit);
     if (!$("fEmail").value) $("fEmail").value = L.email || "";
     var until = new Date(L.hold_until).getTime();
     function tick() {
@@ -283,37 +355,127 @@
       if (left <= 0) { clearInterval(timer); load(); return; }
       var h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000);
       $("hold").innerHTML = "<strong>שמור לכם עד " + B.esc(B.holdText(L.hold_until)) + "</strong>" +
-        "<span>נשארו " + h + " שעות ו-" + m + " דקות. אחרי זה התאריך חוזר להיות פנוי לזוגות אחרים.</span>";
+        "<span>" + (L.bit_claimed_at
+          ? "קיבלתי את ההודעה שלכם על התשלום בביט. אני בודק ומאשר בהקדם."
+          : "נשארו " + h + " שעות ו-" + m + " דקות. אחרי זה התאריך חוזר להיות פנוי לזוגות אחרים.") + "</span>";
     }
     tick(); timer = setInterval(tick, 30000);
     $("hText").textContent = "אישרתי את הבקשה שלכם ל" + B.prettyDate(L.day) + ". התאריך שמור לכם עד " +
       B.holdText(L.hold_until) + ", וכדי לסגור אותו סופית נשאר רק לשלם את המקדמה.";
     var seen = "turgi_hold_seen_" + token + "_" + L.hold_until;
-    var was = false; try { was = !!sessionStorage.getItem(seen); sessionStorage.setItem(seen, "1"); } catch (e) {}
+    var was = !!L.bit_claimed_at; try { was = was || !!sessionStorage.getItem(seen); sessionStorage.setItem(seen, "1"); } catch (e) {}
     if (!was) openDlg($("holdDlg"));
+    payMethod("dep", L.bit_claimed_at ? "bit" : null);
+    bitBox($("depBit"), "deposit", a.deposit, L.bit_claimed_at);
+    $("depEmail").hidden = !!L.bit_claimed_at;
   }
-  var method = null;
+
+  // ----- בחירת אמצעי תשלום (ביט / אשראי) -----
+  var methods = { dep: "bit", bal: "bit" };
+  function payMethod(key, force) {
+    if (force) methods[key] = force;
+    var box = document.querySelector('[data-paym="' + key + '"]');
+    box.querySelectorAll("[data-m]").forEach(function (b) {
+      var on = b.getAttribute("data-m") === methods[key];
+      b.classList.toggle("is-on", on); b.setAttribute("aria-checked", String(on));
+    });
+    $(key + "Bit").hidden = methods[key] !== "bit";
+    $(key + "Card").hidden = methods[key] !== "card";
+  }
+  document.querySelectorAll("[data-paym]").forEach(function (box) {
+    var key = box.getAttribute("data-paym");
+    box.querySelectorAll("[data-m]").forEach(function (b) {
+      b.addEventListener("click", function () { methods[key] = b.getAttribute("data-m"); payMethod(key); });
+    });
+  });
+
+  // מייל לקבלה ולתמונות: חובה לפני תשלום. מחזיר false אם חסר
+  function emailOk() {
+    var em = $("fEmail").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) {
+      $("payErr").textContent = "כתבו בבקשה מייל, כדי שאוכל לשלוח לכם את הקבלה ואת התמונות."; $("payErr").hidden = false;
+      $("fEmail").focus(); return false;
+    }
+    $("payErr").hidden = true;
+    if (em.toLowerCase() !== (L.email || "")) {
+      B.rpc("lead_email", { p_token: token, p_email: em }).then(function () { L.email = em.toLowerCase(); })
+        .catch(function (er) { $("payErr").textContent = er.message; $("payErr").hidden = false; });
+    }
+    return true;
+  }
+
+  // ----- תשלום ישיר בביט -----
+  // אין לביט חיבור אוטומטי לאתר, אז הזוג מעביר בביט ולוחץ "שילמתי".
+  // התאריך לא נסגר מהלחיצה: אורי מקבל התראה, בודק בביט ומאשר בדף המנהל.
+  function dm(iso) { var d = B.parseIso(iso); return d.getDate() + "." + (d.getMonth() + 1); }
+  function bitBox(el, kind, amount, claimedAt) {
+    var bit = L.bit || {}, word = kind === "deposit" ? "המקדמה" : "היתרה";
+    el.innerHTML = "";
+    if (claimedAt) {
+      el.innerHTML =
+        '<div class="bitpay__done"><strong>קיבלתי, תודה!</strong>' +
+        "<span>" + (kind === "deposit"
+          ? "אני בודק את ההעברה בביט, ומיד אחרי זה הערב סגור סופית. בינתיים הוא שמור לכם."
+          : "אני בודק את ההעברה בביט, ואעדכן כאן כשהתשלום הושלם.") + "</span></div>" +
+        '<a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" data-shot><svg class="icon" aria-hidden="true"><use href="#i-wa"/></svg>שליחת צילום מסך לאורי (לא חובה)</a>';
+      el.querySelector("[data-shot]").href = ctxWa("העברנו בביט את " + word + " (" + B.money(amount) + "). מצרפים צילום מסך:");
+      return;
+    }
+    if (!bit.phone) {
+      el.innerHTML = '<p class="bitpay__lead">את מספר הביט לתשלום אשלח לכם בוואטסאפ.</p>' +
+        '<a class="btn btn--primary" target="_blank" rel="noopener" data-ask><svg class="icon" aria-hidden="true"><use href="#i-wa"/></svg>בקשת פרטי ביט מאורי</a>';
+      el.querySelector("[data-ask]").href = ctxWa("נשמח לשלם את " + word + " (" + B.money(amount) + ") בביט. לאיזה מספר להעביר?");
+      return;
+    }
+    var note = (kind === "deposit" ? "מקדמה" : "יתרה") + " · " + L.names + (L.day ? " · " + dm(L.day) : "");
+    var rows = [
+      ["מעבירים בביט", B.money(amount), String(amount), "bitpay__amt"],
+      ["למספר", B.phonePretty(bit.phone), bit.phone, "", bit.name ? "על שם " + bit.name : ""],
+      ["בהערה להעברה", note, note, "bitpay__note"]
+    ];
+    var ol = document.createElement("ol"); ol.className = "bitpay__steps";
+    rows.forEach(function (r) {
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="bitpay__k"></span><span class="bitpay__v"><bdi class="' + r[3] + '"></bdi>' +
+        '<button type="button" class="bitpay__copy">העתקה</button></span>' + (r[4] ? '<small class="bitpay__sub"></small>' : "");
+      li.querySelector(".bitpay__k").textContent = r[0];
+      li.querySelector("bdi").textContent = r[1];
+      if (r === rows[1]) li.querySelector("bdi").setAttribute("dir", "ltr");
+      if (r[4]) li.querySelector(".bitpay__sub").textContent = r[4];
+      li.querySelector("button").addEventListener("click", function (ev) { B.copyText(r[2], ev.currentTarget); });
+      ol.appendChild(li);
+    });
+    var lead = document.createElement("p"); lead.className = "bitpay__lead";
+    lead.textContent = "פותחים את אפליקציית ביט ומעבירים:";
+    var go = document.createElement("button"); go.type = "button"; go.className = "btn btn--primary bitpay__claim";
+    go.textContent = "העברתי בביט";
+    var hint = document.createElement("p"); hint.className = "bitpay__hint";
+    hint.textContent = kind === "deposit"
+      ? "אחרי הלחיצה אני מקבל הודעה, בודק את ההעברה ומאשר. הערב נשאר שמור לכם בזמן הזה."
+      : "אחרי הלחיצה אני מקבל הודעה, בודק את ההעברה ומעדכן כאן.";
+    var er = document.createElement("p"); er.className = "form-error"; er.setAttribute("role", "alert"); er.hidden = true;
+    go.addEventListener("click", function () {
+      if (kind === "deposit" && !emailOk()) return;
+      go.disabled = true; er.hidden = true;
+      B.rpc("lead_bit_claim", { p_token: token, p_what: kind })
+        .then(load)
+        .catch(function (x) { er.textContent = x.message; er.hidden = false; go.disabled = false; });
+    });
+    el.appendChild(lead); el.appendChild(ol); el.appendChild(go); el.appendChild(hint); el.appendChild(er);
+  }
+
+  // ----- אשראי (עדיין במצב דמו, עד שיחובר ספק סליקה) -----
   document.querySelectorAll("[data-pay]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var em = $("fEmail").value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) {
-        $("payErr").textContent = "כתבו בבקשה מייל, כדי שאוכל לשלוח לכם את הקבלה ואת התמונות."; $("payErr").hidden = false;
-        $("fEmail").focus(); return;
-      }
-      $("payErr").hidden = true;
-      if (em.toLowerCase() !== (L.email || "")) {
-        B.rpc("lead_email", { p_token: token, p_email: em }).then(function () { L.email = em.toLowerCase(); })
-          .catch(function (er) { $("payErr").textContent = er.message; $("payErr").hidden = false; $("payDemo").hidden = true; });
-      }
-      method = b.getAttribute("data-pay");
-      $("payName").textContent = method === "bit" ? "Bit" : "אשראי";
+      if (!emailOk()) return;
+      $("payName").textContent = "אשראי";
       $("payDemo").hidden = false;
     });
   });
   $("payCancel").addEventListener("click", function () { $("payDemo").hidden = true; });
   $("payConfirm").addEventListener("click", function () {
     var b = $("payConfirm"); b.disabled = true;
-    B.rpc("lead_pay_demo", { p_token: token, p_method: method })
+    B.rpc("lead_pay_demo", { p_token: token, p_method: "card" })
       .then(function () { $("payDemo").hidden = true; return load(); })
       .catch(function (e) { $("payErr").textContent = e.message; $("payErr").hidden = false; load(); })
       .then(function () { b.disabled = false; });
@@ -352,23 +514,25 @@
     balance();
   }
   // ----- השלמת תשלום -----
-  var balMethod = null;
   function balance() {
-    var p = B.pkg(L.package), open = !!L.balance_open_at && !!L.package;
+    var a = amounts(), open = !!L.balance_open_at && !!L.package;
     $("balance").hidden = !open; if (!open) return;
-    var paid = !!L.full_paid_at;
+    var paid = !!L.full_paid_at, rest = a.price - a.deposit;
     $("balTitle").innerHTML = paid ? "התשלום הושלם ✓ <strong></strong>" : 'השלמת התשלום: <strong id="balAmt"></strong>';
-    if (!paid) $("balAmt").textContent = B.money(p.price - B.deposit(p));
+    if (!paid) $("balAmt").textContent = B.money(rest);
     $("balHint").textContent = paid ? "תודה! הכול מסודר, נשאר רק ליהנות מהערב." : "אפשר לשלם עכשיו, או ביום הצילום עצמו.";
-    $("balBtns").hidden = paid; $("balDemo").hidden = true;
+    $("balPay").hidden = paid; $("balDemo").hidden = true;
+    if (paid) return;
+    payMethod("bal", L.balance_bit_claimed_at ? "bit" : null);
+    bitBox($("balBit"), "balance", rest, L.balance_bit_claimed_at);
   }
   document.querySelectorAll("[data-bal]").forEach(function (b) {
-    b.addEventListener("click", function () { balMethod = b.getAttribute("data-bal"); $("balDemo").hidden = false; });
+    b.addEventListener("click", function () { $("balDemo").hidden = false; });
   });
   $("balCancel").addEventListener("click", function () { $("balDemo").hidden = true; });
   $("balConfirm").addEventListener("click", function () {
     var b = $("balConfirm"); b.disabled = true;
-    B.rpc("lead_pay_balance_demo", { p_token: token, p_method: balMethod })
+    B.rpc("lead_pay_balance_demo", { p_token: token, p_method: "card" })
       .then(load)
       .catch(function (e) { $("balErr").textContent = e.message; $("balErr").hidden = false; })
       .then(function () { b.disabled = false; });
