@@ -365,30 +365,9 @@
     var seen = "turgi_hold_seen_" + token + "_" + L.hold_until;
     var was = !!L.bit_claimed_at; try { was = was || !!sessionStorage.getItem(seen); sessionStorage.setItem(seen, "1"); } catch (e) {}
     if (!was) openDlg($("holdDlg"));
-    payMethod("dep", L.bit_claimed_at ? "bit" : null);
-    document.querySelector('[data-paym="dep"]').hidden = !!L.bit_claimed_at;
     bitBox($("depBit"), "deposit", a.deposit, L.bit_claimed_at);
     $("depEmail").hidden = !!L.bit_claimed_at;
   }
-
-  // ----- בחירת אמצעי תשלום (ביט / אשראי) -----
-  var methods = { dep: "bit", bal: "bit" };
-  function payMethod(key, force) {
-    if (force) methods[key] = force;
-    var box = document.querySelector('[data-paym="' + key + '"]');
-    box.querySelectorAll("[data-m]").forEach(function (b) {
-      var on = b.getAttribute("data-m") === methods[key];
-      b.classList.toggle("is-on", on); b.setAttribute("aria-checked", String(on));
-    });
-    $(key + "Bit").hidden = methods[key] !== "bit";
-    $(key + "Card").hidden = methods[key] !== "card";
-  }
-  document.querySelectorAll("[data-paym]").forEach(function (box) {
-    var key = box.getAttribute("data-paym");
-    box.querySelectorAll("[data-m]").forEach(function (b) {
-      b.addEventListener("click", function () { methods[key] = b.getAttribute("data-m"); payMethod(key); });
-    });
-  });
 
   // מייל לקבלה ולתמונות: חובה לפני תשלום. מחזיר false אם חסר
   function emailOk() {
@@ -447,7 +426,7 @@
       ol.appendChild(li);
     });
     var lead = document.createElement("p"); lead.className = "bitpay__lead";
-    lead.textContent = "פותחים את אפליקציית ביט ומעבירים:";
+    lead.textContent = "התשלום בביט: פותחים את האפליקציה ומעבירים";
     var go = document.createElement("button"); go.type = "button"; go.className = "btn btn--primary bitpay__claim";
     go.textContent = "העברתי בביט";
     var hint = document.createElement("p"); hint.className = "bitpay__hint";
@@ -464,23 +443,6 @@
     });
     el.appendChild(lead); el.appendChild(ol); el.appendChild(go); el.appendChild(hint); el.appendChild(er);
   }
-
-  // ----- אשראי (עדיין במצב דמו, עד שיחובר ספק סליקה) -----
-  document.querySelectorAll("[data-pay]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      if (!emailOk()) return;
-      $("payName").textContent = "אשראי";
-      $("payDemo").hidden = false;
-    });
-  });
-  $("payCancel").addEventListener("click", function () { $("payDemo").hidden = true; });
-  $("payConfirm").addEventListener("click", function () {
-    var b = $("payConfirm"); b.disabled = true;
-    B.rpc("lead_pay_demo", { p_token: token, p_method: "card" })
-      .then(function () { $("payDemo").hidden = true; return load(); })
-      .catch(function (e) { $("payErr").textContent = e.message; $("payErr").hidden = false; load(); })
-      .then(function () { b.disabled = false; });
-  });
 
   // ----- אחרי המקדמה: יומן, הודעה לאורי, והדף האישי (/guide) -----
   function meetTime(day) {
@@ -522,23 +484,10 @@
     $("balTitle").innerHTML = paid ? "התשלום הושלם ✓ <strong></strong>" : 'השלמת התשלום: <strong id="balAmt"></strong>';
     if (!paid) $("balAmt").textContent = B.money(rest);
     $("balHint").textContent = paid ? "תודה! הכול מסודר, נשאר רק ליהנות מהערב." : "אפשר לשלם עכשיו, או ביום הצילום עצמו.";
-    $("balPay").hidden = paid; $("balDemo").hidden = true;
+    $("balPay").hidden = paid;
     if (paid) return;
-    payMethod("bal", L.balance_bit_claimed_at ? "bit" : null);
-    document.querySelector('[data-paym="bal"]').hidden = !!L.balance_bit_claimed_at;
     bitBox($("balBit"), "balance", rest, L.balance_bit_claimed_at);
   }
-  document.querySelectorAll("[data-bal]").forEach(function (b) {
-    b.addEventListener("click", function () { $("balDemo").hidden = false; });
-  });
-  $("balCancel").addEventListener("click", function () { $("balDemo").hidden = true; });
-  $("balConfirm").addEventListener("click", function () {
-    var b = $("balConfirm"); b.disabled = true;
-    B.rpc("lead_pay_balance_demo", { p_token: token, p_method: "card" })
-      .then(load)
-      .catch(function (e) { $("balErr").textContent = e.message; $("balErr").hidden = false; })
-      .then(function () { b.disabled = false; });
-  });
 
   // ----- אחרי הצילום: תמונות טעימה והמלצה -----
   var shown = {};
