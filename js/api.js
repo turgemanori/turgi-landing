@@ -8,6 +8,7 @@
     ALREADY_REQUESTED: "כבר שלחתם בקשה לתאריך הזה. אורי יחזור אליכם בהקדם.",
     TOO_MANY_REQUESTS: "יש כרגע עומס. נסו שוב בעוד כמה דקות, או כתבו לי ישירות בוואטסאפ.",
     BAD_PASSWORD: "הסיסמה לא נכונה.",
+    ADMIN_LOCKED: "היו יותר מדי ניסיונות כניסה. אפשר לנסות שוב בעוד 15 דקות.",
     PASSWORD_TOO_SHORT: "הסיסמה החדשה צריכה להיות לפחות 8 תווים.",
     NAMES_REQUIRED: "כתבו בבקשה את השמות שלכם.",
     PHONE_INVALID: "מספר הטלפון לא נראה תקין.",
@@ -109,7 +110,9 @@
     var d = String(n || "").replace(/\D/g, "");
     return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : d;
   }
-  function esc(t) { var d = document.createElement("div"); d.textContent = t == null ? "" : String(t); return d.innerHTML; }
+  // בטוח גם בתוך תכונות של HTML (value="...", placeholder="..."), ולכן גם המירכאות מוחלפות
+  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
   function logo() { if (C.logo) document.documentElement.style.setProperty("--logo-url", "url('" + C.logo + "')"); }
   // קישורים לאינסטגרם של אורי: [data-ig] מקבל את הכתובת, [data-ig-at] את @השם
   function igLinks() {

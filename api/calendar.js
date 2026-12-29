@@ -13,7 +13,7 @@ const DEPOSIT = 0.25;
 const STATUS = { pending: "ממתין לאישור", awaiting_deposit: "מחכה למקדמה", booked: "שמור", shot: "צולם", delivered: "נמסר" };
 
 function esc(t) {
-  return String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 // קיפול שורות ל-75 בתים כנדרש בתקן, בלי לשבור תו עברי באמצע
 function fold(line) {

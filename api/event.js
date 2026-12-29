@@ -11,7 +11,7 @@ const PLACE = { lat: 32.08, lon: 34.78 };
 const OWNER = "אורי תורג׳מן";
 
 function esc(t) {
-  return String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 function fold(line) {
   const out = []; let cur = ""; let bytes = 0;
